@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add CypherX Dollar (CXD) — TRON Wallets</title>
+  <style>
+    :root { --bg:#0b0b0c; --card:#111215; --border:#292a30; --muted:#9aa0a6; --text:#f7f7f7; --accent1:#f7c74a; --accent2:#d7a827; }
+    body { font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";
+           background:var(--bg); color:var(--text); display:flex; min-height:100vh; align-items:center; justify-content:center; margin:0; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:28px; width:min(92vw,780px); box-shadow:0 6px 28px rgba(0,0,0,.35); }
+    .row { display:flex; gap:20px; align-items:center; }
+    img.logo { width:88px; height:88px; border-radius:12px; }
+    h1 { margin:0 0 6px; font-size:26px; letter-spacing:0.3px;}
+    p { color:#c7c9cf; margin:8px 0 18px; }
+    code { background:#1a1c22; padding:4px 8px; border-radius:8px; color:#e6e9ef; word-break:break-all; }
+    .btn { background:linear-gradient(135deg,var(--accent1),var(--accent2)); color:#111; font-weight:800; border:none; border-radius:12px; padding:14px 18px; cursor:pointer; }
+    .btn:hover { filter:brightness(1.07); }
+    .btn.secondary { background:#1a1c22; color:#e6e9ef; border:1px solid var(--border); }
+    footer { margin-top:18px; font-size:12px; color:var(--muted);}
+    .ok { color:#8ef18a; }
+    .err { color:#ff6b6b; }
+    .meta { display:grid; grid-template-columns: 140px 1fr; gap:8px 12px; margin-top:10px;}
+    .meta div:first-child{ color:var(--muted);}
+    .hidden{ display:none; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:12px; }
+    .tip { font-size:13px; color:#c7c9cf; margin-top:10px; }
+    .warn { color:#ffb84d; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="row">
+      <img class="logo" src="./cypherx.png" alt="CXD logo" />
+      <div>
+        <h1>CypherX Dollar (CXD)</h1>
+        <p>Add this <strong>TRC-20</strong> token to your TRON wallet (TronLink, TokenPocket, Bitget/OKX, etc.).</p>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div>Contract</div><div><code id="contract">TSYHgyvNb5455uuNeDWiyEhbxVxa1Cv1sU</code></div>
+      <div>Decimals</div><div><code id="decimals">6</code></div>
+      <div>Symbol</div><div><code id="symbol">CXD</code></div>
+    </div>
+
+    <p id="status" class="hidden"></p>
+
+    <div class="actions">
+      <button class="btn" id="addBtn">Add CXD to TRON Wallet</button>
+      <button class="btn secondary" id="copyBtn">Copy Contract</button>
+      <a class="btn secondary" id="scanBtn" target="_blank" rel="noopener">Open on TronScan</a>
+    </div>
+
+    <p class="tip">
+      <span class="warn">Note:</span> TRC-20 tokens work on the <strong>TRON</strong> network only.
+      EVM wallets like MetaMask (Ethereum/Polygon/BSC) cannot add TRC-20 contracts.
+    </p>
+
+    <footer>
+      If the add prompt doesn’t show, open this page in a TRON wallet’s in-app browser, or add the contract manually inside your wallet using the address above.
+    </footer>
+  </div>
+
+<script>
+(function(){
+  const contractAddress = document.getElementById('contract').textContent.trim();  // Base58 (T…)
+  const symbol = document.getElementById('symbol').textContent.trim();
+  const decimals = parseInt(document.getElementById('decimals').textContent.trim(), 10);
+  const addBtn = document.getElementById('addBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const scanBtn = document.getElementById('scanBtn');
+  const status = document.getElementById('status');
+
+  // Best-effort TronScan link (will work on mainnet; for Nile replace domain accordingly)
+  const isNile = false; // set true if this is for Nile testnet
+  scanBtn.href = (isNile
+    ? `https://nile.tronscan.org/#/contract/${contractAddress}`
+    : `https://tronscan.org/#/contract/${contractAddress}`);
+
+  function setStatus(msg, ok){
+    status.classList.remove('hidden');
+    status.className = ok ? 'ok' : 'err';
+    status.textContent = msg;
+  }
+
+  async function addToTronWallet(){
+    try {
+      // Detect any TRON-compatible provider
+      const provider = (window.tronLink && window.tronLink) ||
+                       (window.tronWeb && window.tronWeb) ||
+                       null;
+
+      if (!provider) {
+        throw new Error('No TRON provider detected. Use TronLink/TokenPocket/OKX wallet or open in their in-app browser.');
+      }
+
+      const request = provider.request || (window.tronWeb && window.tronWeb.request);
+      if (!request) {
+        throw new Error('This wallet does not support wallet_watchAsset. Update your wallet app/extension.');
+      }
+
+      const imageUrl = new URL('/cypherx.png', window.location.href).toString();
+
+      const res = await request({
+        method: 'wallet_watchAsset',
+        params: {
+          type: 'TRC20',
+          options: {
+            address: contractAddress,  // Base58 T… address required by wallets
+            symbol,
+            decimals,
+            image: imageUrl
+          }
+        }
+      });
+
+      if (res) setStatus('Token added (or already present).', true);
+      else setStatus('User canceled the add request.', false);
+    } catch (e) {
+      console.error(e);
+      setStatus('Failed to add: ' + (e && e.message ? e.message : e), false);
+    }
+  }
+
+  function copyContract(){
+    navigator.clipboard.writeText(contractAddress)
+      .then(() => setStatus('Contract copied to clipboard.', true))
+      .catch(() => setStatus('Copy failed. Long-press or manually copy.', false));
+  }
+
+  addBtn.addEventListener('click', addToTronWallet);
+  copyBtn.addEventListener('click', copyContract);
+})();
+</script>
+</body>
+</html>
